@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d13">
+<link rel="manifest" href="manifest.json">
+<title>Расписание</title>
+<style>
+:root{
+  --bg:#0b0d13; --bg2:#111420; --card:#161a26; --card-hi:#1d2233;
+  --text:#eef1f8; --muted:#8b93ab; --line:rgba(255,255,255,.07);
+  --accent:#6c8cff; --bar-bg:rgba(255,255,255,.08);
+}
+[data-theme="light"]{
+  --bg:#eef1f8; --bg2:#ffffff; --card:#ffffff; --card-hi:#f6f8ff;
+  --text:#12151f; --muted:#6b7280; --line:rgba(15,23,42,.09);
+  --accent:#5a7bf0; --bar-bg:rgba(15,23,42,.08);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,sans-serif;
+  background:var(--bg);color:var(--text);transition:background .3s,color .3s;
+  overscroll-behavior-y:none;
+}
+body::before{
+  content:'';position:fixed;left:-20%;right:-20%;top:-25%;height:70%;z-index:0;pointer-events:none;
+  background:radial-gradient(50% 50% at 50% 50%,rgba(108,140,255,.28),transparent 70%);
+  filter:blur(50px);
+}
+[data-theme="light"] body::before{opacity:.45}
+
+.app{position:relative;z-index:1;max-width:460px;margin:0 auto;padding:22px 16px 130px}
+
+/* ---------- header ---------- */
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
+.date{font-size:13px;color:var(--muted);font-weight:500;margin-bottom:2px}
+.clock{font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.actions{display:flex;gap:8px}
+.icon-btn{
+  height:42px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);
+  color:var(--text);font-size:14px;font-weight:700;cursor:pointer;display:grid;place-items:center;transition:.18s;
+}
+.icon-btn:active{transform:scale(.92)}
+
+/* ---------- now card ---------- */
+.now-card{
+  position:relative;overflow:hidden;border-radius:26px;padding:20px;margin-bottom:18px;
+  background:linear-gradient(160deg,var(--card-hi),var(--card));
+  border:1px solid var(--line);
+  box-shadow:0 16px 40px -20px rgba(0,0,0,.85);
+}
+.now-card::after{
+  content:'';position:absolute;right:-40%;bottom:-70%;width:240px;height:240px;border-radius:50%;
+  background:var(--glow,#6c8cff);opacity:.22;filter:blur(55px);pointer-events:none;transition:background .4s;
+}
+.now-label{
+  display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;
+  letter-spacing:.13em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;
+}
+.dot{width:7px;height:7px;border-radius:50%;background:#2ed3a5;animation:pulse 2s infinite}
+@keyframes pulse{
+  0%{box-shadow:0 0 0 0 rgba(46,211,165,.65)}
+  70%{box-shadow:0 0 0 9px rgba(46,211,165,0)}
+  100%{box-shadow:0 0 0 0 rgba(46,211,165,0)}
+}
+.now-title{font-size:23px;font-weight:750;letter-spacing:-.02em;line-height:1.2}
+.now-meta{font-size:13px;color:var(--muted);margin-top:5px}
+.bar{height:6px;border-radius:99px;background:var(--bar-bg);overflow:hidden;margin:16px 0 9px}
+.bar-fill{height:100%;border-radius:99px;transition:width .6s linear}
+.now-foot{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:600}
+
+/* ---------- tabs ---------- */
+.tabs{display:flex;gap:6px;margin-bottom:16px}
+.tab{
+  flex:1;padding:11px 0;border-radius:15px;border:1px solid var(--line);background:var(--card);
+  color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;position:relative;
+  transition:.2s;font-family:inherit;
+}
+.tab.active{
+  background:linear-gradient(160deg,#7d9bff,#5f6dff);color:#fff;border-color:transparent;
+  box-shadow:0 10px 24px -10px rgba(108,120,255,.95);
+}
+.tab.today::after{
+  content:'';position:absolute;bottom:5px;left:50%;transform:translateX(-50%);
+  width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.75;
+}
+
+/* ---------- list ---------- */
+.lesson{
+  display:flex;align-items:center;gap:12px;padding:13px 15px 13px 16px;border-radius:19px;
+  background:var(--card);border:1px solid var(--line);margin-bottom:9px;
+  position:relative;overflow:hidden;cursor:pointer;transition:.18s;
+  animation:in .25s ease both;
+}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.lesson::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.lesson:active{transform:scale(.985);background:var(--card-hi)}
+.lesson.is-now{border-color:rgba(108,140,255,.55);background:linear-gradient(90deg,rgba(108,140,255,.15),var(--card))}
+.lesson.is-past{opacity:.42}
+.num{
+  width:32px;height:32px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;
+  font-size:12px;font-weight:800;color:var(--c);
+  background:color-mix(in srgb,var(--c) 16%,transparent);
+}
+.info{flex:1;min-width:0}
+.subj{font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;flex:0 0 auto;font-weight:600}
+.live{
+  font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;
+  color:#2ed3a5;background:rgba(46,211,165,.14);padding:3px 7px;border-radius:7px;margin-left:6px;
+}
+
+.empty{
+  text-align:center;padding:44px 20px;color:var(--muted);font-size:14px;
+  border:1px dashed var(--line);border-radius:22px;
+}
+.empty b{display:block;font-size:32px;margin-bottom:10px;opacity:.6}
+
+/* ---------- fab ---------- */
+.fab{
+  position:fixed;right:max(20px,calc(50vw - 214px));bottom:calc(22px + env(safe-area-inset-bottom));
+  width:60px;height:60px;border-radius:21px;border:none;cursor:pointer;z-index:20;
+  background:linear-gradient(150deg,#8aa4ff,#5f5cff);color:#fff;font-size:30px;font-weight:300;
+  display:grid;place-items:center;padding-bottom:5px;
+  box-shadow:0 16px 34px -10px rgba(95,92,255,.95);transition:.2s;
+}
+.fab:active{transform:scale(.9)}
+
+/* ---------- sheet ---------- */
+.overlay{
+  position:fixed;inset:0;background:rgba(4,6,14,.6);backdrop-filter:blur(5px);
+  opacity:0;pointer-events:none;transition:.25s;z-index:30;
+}
+.overlay.show{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;left:50%;bottom:0;transform:translate(-50%,110%);
+  width:100%;max-width:460px;max-height:88vh;overflow-y:auto;
+  background:var(--bg2);border:1px solid var(--line);border-bottom:none;
+  border-radius:28px 28px 0 0;padding:12px 18px calc(26px + env(safe-area-inset-bottom));
+  z-index:31;transition:transform .34s cubic-bezier(.32,.72,0,1);
+}
+.sheet.show{transform:translate(-50%,0)}
+.grab{width:40px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 16px}
+.sheet h2{font-size:19px;margin:0 0 16px;font-weight:750;letter-spacing:-.01em}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px}
+input,select{
+  width:100%;padding:13px 14px;border-radius:15px;border:1px solid var(--line);
+  background:var(--card);color:var(--text);font-size:15px;font-family:inherit;
+  outline:none;transition:.18s;appearance:none;
+}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 19px) 21px,calc(100% - 14px) 21px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:38px}
+input:focus,select:focus{border-color:var(--accent)}
+input.err{border-color:#ff5a7a}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{
+  width:100%;padding:15px;border-radius:17px;border:none;font-size:15px;font-weight:750;
+  cursor:pointer;font-family:inherit;transition:.18s;
+}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:linear-gradient(150deg,#8aa4ff,#5f5cff);color:#fff;box-shadow:0 12px 26px -12px rgba(95,92,255,.95)}
+.btn-danger{background:rgba(255,80,110,.12);color:#ff6b86;border:1px solid rgba(255,80,110,.28);margin-top:10px}
+.bell-row{display:grid;grid-template-columns:30px 1fr auto 1fr 30px;gap:6px;align-items:center;margin-bottom:9px}
+.bell-row span{font-size:13px;color:var(--muted);font-weight:700;text-align:center}
+.bell-row input{padding:10px 6px;font-size:15px;text-align:center;font-weight:bold}
+.del-bell{background:none;border:none;color:#ff5a7a;font-size:18px;cursor:pointer;padding:0;display:flex;justify-content:center}
+.add-bell{width:100%;padding:10px;border-radius:12px;border:1px dashed var(--line);background:transparent;color:var(--muted);font-weight:700;cursor:pointer;margin-bottom:12px;font-family:inherit}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="topbar">
+    <div>
+      <div class="date" id="dateLabel">—</div>
+      <div class="clock" id="clock">--:--</div>
+    </div>
+    <div class="actions">
+      <button class="icon-btn" id="shiftBtn" aria-label="Смена">1 смена</button>
+      <button class="icon-btn" id="themeBtn" aria-label="Тема" style="width:42px;padding:0;font-size:17px">◐</button>
+      <button class="icon-btn" id="bellBtn" aria-label="Звонки" style="width:42px;padding:0;font-size:17px">🔔</button>
+    </div>
+  </header>
+
+  <section class="now-card" id="nowCard"></section>
+  <nav class="tabs" id="tabs"></nav>
+  <main id="list"></main>
+</div>
+
+<button class="fab" id="fab" aria-label="Добавить урок">+</button>
+
+<div class="overlay" id="overlay"></div>
+<div class="sheet" id="sheet"></div>
+
+<script>
+/* ================= data ================= */
+const LS='school_schedule_v4';
+const DAYS=['Пн','Вт','Ср','Чт','Пт','Сб'];
+const DAYS_FULL=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+const MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const PALETTE=['#6c8cff','#a06cff','#ff6c9d','#ff9f43','#2ed3a5','#38bdf8','#f472b6','#facc15','#4ade80','#fb7185'];
+
+const DEFAULT_BELLS_1=[
+  {start:'08:00',end:'08:45'},{start:'08:55',end:'09:40'},{start:'09:50',end:'10:35'},
+  {start:'10:50',end:'11:35'},{start:'11:55',end:'12:40'},{start:'12:50',end:'13:35'},
+  {start:'13:45',end:'14:30'}
+];
+const DEFAULT_BELLS_2=[
+  {start:'13:00',end:'13:45'},{start:'13:55',end:'14:40'},{start:'14:50',end:'15:35'},
+  {start:'15:50',end:'16:35'},{start:'16:55',end:'17:40'},{start:'17:50',end:'18:35'},
+  {start:'18:45',end:'19:30'}
+];
+
+const SEED={
+  0:[['Математика','12','Иванова Л.П.'],['Русский язык','8','Петрова А.С.'],['Английский язык','21','Смит Дж.'],['Физкультура','Спортзал','Орлов В.Н.'],['История','5','Соколов Д.А.']],
+  1:[['Физика','14','Кузнецов М.И.'],['Математика','12','Иванова Л.П.'],['Литература','8','Петрова А.С.'],['Биология','9','Зайцева О.В.']],
+  2:[['Химия','16','Морозова Е.А.'],['Математика','12','Иванова Л.П.'],['Русский язык','8','Петрова А.С.'],['Английский язык','21','Смит Дж.'],['География','7','Волков П.Р.']],
+  3:[['История','5','Соколов Д.А.'],['Литература','8','Петрова А.С.'],['Физика','14','Кузнецов М.И.'],['Физкультура','Спортзал','Орлов В.Н.']],
+  4:[['Математика','12','Иванова Л.П.'],['Информатика','23','Белов К.С.'],['Английский язык','21','Смит Дж.'],['Обществознание','5','Соколов Д.А.']],
+  5:[['Литература','8','Петрова А.С.'],['Химия','16','Морозова Е.А.'],['Математика','12','Иванова Л.П.']]
+};
+
+let state=load();
+let selDay=Math.max(0,todayIdx());
+let nowKey=null, lastDay=null;
+
+function uid(){return Math.random().toString(36).slice(2,9)}
+function load(){
+  try{
+    const r=localStorage.getItem(LS); 
+    if(r){
+      const s=JSON.parse(r); 
+      if(s&&s.bells&&s.lessons&&s.currentShift) {
+        s.lessons.forEach(l => {
+          if(!l.start || !l.end) {
+            const b = s.bells[1][l.slot-1] || {start:'08:00', end:'08:45'};
+            l.start = b.start;
+            l.end = b.end;
+          }
+        });
+        return s;
+      }
+    }
+  }catch(e){}
+  
+  const lessons=[];
+  for(const d in SEED){
+    SEED[d].forEach((L,i)=>{
+      const b = DEFAULT_BELLS_1[i] || {start:'08:00', end:'08:45'};
+      lessons.push({
+        id:uid(), day:+d, slot:i+1, 
+        subject:L[0], room:L[1], teacher:L[2],
+        start: b.start, end: b.end
+      });
+    });
+  }
+  return {
+    bells: {1: DEFAULT_BELLS_1.map(b=>({...b})), 2: DEFAULT_BELLS_2.map(b=>({...b}))},
+    lessons: lessons,
+    currentShift: 1,
+    theme: 'dark'
+  };
+}
+function save(){try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}
+
+/* ================= helpers ================= */
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toMin=t=>{if(!t) return 0; const[a,b]=t.split(':').map(Number);return a*60+b;};
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes();};
+function todayIdx(){const d=new Date().getDay();return d===0?-1:d-1;}
+function colorFor(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return PALETTE[Math.abs(h)%PALETTE.length];}
+function fmtLeft(m){
+  m=Math.max(0,Math.round(m));
+  if(m>=60){const h=Math.floor(m/60),r=m%60;return r?`${h} ч ${r} мин`:`${h} ч`;}
+  return `${m} мин`;
+}
+function getLessonsFor(day){
+  return state.lessons.filter(l=>l.day===day).sort((a,b)=>toMin(a.start)-toMin(b.start));
+}
+
+// Автоформат времени для текстовых полей (вместо часиков)
+window.formatTimeInput = function(el) {
+  let v = el.value.replace(/\D/g, '');
+  if (v.length >= 3) {
+    if (v.length === 3) v = '0' + v;
+    v = v.slice(0,2) + ':' + v.slice(2,4);
+  }
+  el.value = v.slice(0,5);
+};
+
+/* ================= status ================= */
+function getStatus(){
+  const idx=todayIdx();
+  if(idx===-1) return {type:'weekend'};
+  const ls=getLessonsFor(idx);
+  if(!ls.length) return {type:'free'};
+  const nm=nowMin();
+  
+  for(let i=0;i<ls.length;i++){
+    const l = ls[i];
+    const s = toMin(l.start), e = toMin(l.end);
+    if(nm>=s && nm<e) return {type:'lesson',lesson:l,i,left:e-nm,total:e-s,pct:(nm-s)/(e-s)};
+  }
+  
+  const next=ls.find(l=>toMin(l.start)>nm);
+  if(next){
+    const i=ls.indexOf(next), prev=i>0?ls[i-1]:null;
+    return {type:prev?'break':'before',next,until:toMin(next.start)-nm};
+  }
+  return {type:'done',last:ls[ls.length-1]};
+}
+function statusKey(st){
+  return st.type+':'+(st.lesson?st.lesson.id:st.next?st.next.id:st.last?st.last.id:'')+'_'+state.currentShift;
+}
+
+/* ================= render ================= */
+function renderDate(){
+  const d=new Date(), i=todayIdx();
+  const name=DAYS_FULL[i===-1?6:i];
+  $('#dateLabel').textContent=`${name}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  lastDay=i;
+}
+function renderClock(){
+  const d=new Date();
+  $('#clock').textContent=pad(d.getHours())+':'+pad(d.getMinutes());
+}
+function renderShiftBtn(){
+  $('#shiftBtn').textContent = state.currentShift + ' смена';
+}
+
+function buildNow(st){
+  const card=$('#nowCard');
+  let glow='#6c8cff', html='';
+
+  if(st.type==='lesson'){
+    glow=colorFor(st.lesson.subject);
+    const room=st.lesson.room?` · каб. ${esc(st.lesson.room)}`:'';
+    html=`
+      <div class="now-label"><span class="dot"></span>Сейчас идёт (${state.currentShift} смена)</div>
+      <div class="now-title">${esc(st.lesson.subject)}</div>
+      <div class="now-meta">${st.lesson.start}–${st.lesson.end} · ${st.i+1} урок${room}</div>
+      <div class="bar"><div class="bar-fill" id="barFill" style="width:${(st.pct*100).toFixed(1)}%;background:${glow}"></div></div>
+      <div class="now-foot"><span id="leftText">Осталось ${fmtLeft(st.left)}</span><span id="pctText">${Math.round(st.pct*100)}%</span></div>`;
+  }
+  else if(st.type==='break'||st.type==='before'){
+    glow=colorFor(st.next.subject);
+    const label=st.type==='break'?'Перемена':'Скоро начало';
+    html=`
+      <div class="now-label"><span class="dot"></span>${label} (${state.currentShift} смена)</div>
+      <div class="now-title">${esc(st.next.subject)}</div>
+      <div class="now-meta">${st.next.start}–${st.next.end} · ${st.next.subject}${st.next.room?' · каб. '+esc(st.next.room):''}</div>
+      <div class="bar"><div class="bar-fill" style="width:100%;background:${glow};opacity:.45"></div></div>
+      <div class="now-foot"><span id="cdText">Через ${fmtLeft(st.until)}</span><span>${st.next.start}</span></div>`;
+  }
+  else if(st.type==='done'){
+    html=`
+      <div class="now-label">Готово</div>
+      <div class="now-title">Уроки закончились 🎉</div>
+      <div class="now-meta">Последний был ${st.last.subject.toLowerCase()} в каб. ${esc(st.last.room||'—')}</div>`;
+  }
+  else if(st.type==='weekend'){
+    html=`
+      <div class="now-label">Сегодня</div>
+      <div class="now-title">Выходной 🌿</div>
+      <div class="now-meta">Отдыхай — завтра снова в бой</div>`;
+  }
+  else{
+    html=`
+      <div class="now-label">Сегодня</div>
+      <div class="now-title">Уроков нет</div>
+      <div class="now-meta">Свободный день — можно добавить расписание</div>`;
+  }
+  card.style.setProperty('--glow',glow);
+  card.innerHTML=html;
+}
+
+function updateNowDyn(st){
+  if(st.type==='lesson'){
+    const f=$('#barFill'); if(f)f.style.width=(st.pct*100)+'%';
+    const l=$('#leftText'); if(l)l.textContent='Осталось '+fmtLeft(st.left);
+    const p=$('#pctText'); if(p)p.textContent=Math.round(st.pct*100)+'%';
+  } else if(st.type==='break'||st.type==='before'){
+    const c=$('#cdText'); if(c)c.textContent='Через '+fmtLeft(st.until);
+  }
+}
+
+function renderTabs(){
+  const t=todayIdx();
+  $('#tabs').innerHTML=DAYS.map((d,i)=>{
+    const cls=['tab'];
+    if(i===selDay)cls.push('active');
+    if(i===t)cls.push('today');
+    return `<button class="${cls.join(' ')}" data-day="${i}">${d}</button>`;
+  }).join('');
+  $('#tabs').querySelectorAll('.tab').forEach(b=>{
+    b.onclick=()=>{selDay=+b.dataset.day;renderTabs();renderList();};
+  });
+}
+
+function renderList(){
+  const ls=getLessonsFor(selDay);
+  const el=$('#list');
+  if(!ls.length){
+    el.innerHTML=`<div class="empty"><b>📚</b>На этот день уроков нет<br><br>Нажми «+», чтобы добавить</div>`;
+    return;
+  }
+  const nm=nowMin(), today=todayIdx();
+  el.innerHTML=ls.map((l,i)=>{
+    const c=colorFor(l.subject);
+    let cls='lesson';
+    let live='';
+    if(selDay===today){
+      const s=toMin(l.start), e=toMin(l.end);
+      if(nm>=s&&nm<e){cls+=' is-now';live='<span class="live">сейчас</span>';}
+      else if(nm>=e)cls+=' is-past';
+    }
+    const meta=[l.room?'каб. '+l.room:'',l.teacher||''].filter(Boolean).join(' · ');
+    return `<div class="${cls}" style="--c:${c};animation-delay:${i*25}ms" data-id="${l.id}">
+      <div class="num">${i+1}</div>
+      <div class="info">
+        <div class="subj">${esc(l.subject)}${live}</div>
+        <div class="meta">${esc(meta)||'—'}</div>
+      </div>
+      <div class="time">${l.start}<br>${l.end}</div>
+    </div>`;
+  }).join('');
+
+  el.querySelectorAll('.lesson').forEach(n=>{
+    n.onclick=()=>{
+      const l=state.lessons.find(x=>x.id===n.dataset.id);
+      if(l)openForm(l);
+    };
+  });
+}
+
+/* ================= sheet ================= */
+const overlay=$('#overlay'), sheet=$('#sheet');
+function openSheet(html){
+  sheet.innerHTML='<div class="grab"></div>'+html;
+  overlay.classList.add('show');
+  sheet.classList.add('show');
+}
+function closeSheet(){
+  overlay.classList.remove('show');
+  sheet.classList.remove('show');
+}
+overlay.onclick=closeSheet;
+
+function openForm(lesson){
+  const isEdit=!!lesson;
+  const day=isEdit?lesson.day:selDay;
+  
+  let defStart = '08:00', defEnd = '08:45';
+  if(isEdit) { defStart = lesson.start; defEnd = lesson.end; }
+  else {
+    const bells = state.bells[state.currentShift];
+    if(bells.length) { defStart = bells[0].start; defEnd = bells[0].end; }
+  }
+
+  const dayOpts=DAYS.map((d,i)=>`<option value="${i}" ${i===day?'selected':''}>${DAYS_FULL[i]}</option>`).join('');
+
+  openSheet(`
+    <h2>${isEdit?'Изменить урок':'Новый урок'}</h2>
+    <div class="field"><label>День</label><select id="fDay">${dayOpts}</select></div>
+    <div class="row">
+      <div class="field"><label>Начало</label><input type="text" inputmode="numeric" id="fStart" placeholder="08:00" value="${defStart}" oninput="formatTimeInput(this)"></div>
+      <div class="field"><label>Конец</label><input type="text" inputmode="numeric" id="fEnd" placeholder="08:45" value="${defEnd}" oninput="formatTimeInput(this)"></div>
+    </div>
+    <div class="field"><label>Предмет</label><input id="fSubj" placeholder="Математика" autocomplete="off" value="${isEdit?esc(lesson.subject):''}"></div>
+    <div class="row">
+      <div class="field"><label>Кабинет</label><input id="fRoom" placeholder="12" autocomplete="off" value="${isEdit?esc(lesson.room||''):''}"></div>
+      <div class="field"><label>Учитель</label><input id="fTeacher" placeholder="—" autocomplete="off" value="${isEdit?esc(lesson.teacher||''):''}"></div>
+    </div>
+    <button class="btn btn-primary" id="saveBtn">Сохранить</button>
+    ${isEdit?'<button class="btn btn-danger" id="delBtn">Удалить урок</button>':''}
+  `);
+
+  setTimeout(()=>{const s=$('#fSubj');if(s&&!isEdit)s.focus();},260);
+
+  $('#saveBtn').onclick=()=>{
+    const subj=$('#fSubj').value.trim();
+    const start=$('#fStart').value;
+    const end=$('#fEnd').value;
+    
+    if(!subj){$('#fSubj').classList.add('err');$('#fSubj').focus();return;}
+    if(start.length<5 || end.length<5){alert('Впиши время полностью, например 08:00');return;}
+    
+    const data={
+      day:+$('#fDay').value,
+      subject:subj,
+      start:start,
+      end:end,
+      room:$('#fRoom').value.trim(),
+      teacher:$('#fTeacher').value.trim()
+    };
+    
+    if(isEdit){
+      Object.assign(lesson,data);
+    } else {
+      state.lessons.push({id:uid(),...data});
+    }
+    save();closeSheet();
+    selDay=data.day;
+    renderTabs();renderList();refreshNow(true);
+  };
+
+  if(isEdit){
+    $('#delBtn').onclick=()=>{
+      state.lessons=state.lessons.filter(l=>l.id!==lesson.id);
+      save();closeSheet();renderList();refreshNow(true);
+    };
+  }
+}
+
+function openBells(){
+  let currentTab = state.currentShift; 
+  
+  function renderBellsSheet() {
+    const rows=state.bells[currentTab].map((b,i)=>`
+      <div class="bell-row">
+        <span>${i+1}</span>
+        <input type="text" inputmode="numeric" data-i="${i}" data-k="start" value="${b.start}" oninput="formatTimeInput(this)">
+        <span>—</span>
+        <input type="text" inputmode="numeric" data-i="${i}" data-k="end" value="${b.end}" oninput="formatTimeInput(this)">
+        <button class="del-bell" data-i="${i}" title="Удалить">✕</button>
+      </div>`).join('');
+      
+    openSheet(`
+      <h2>Настройка звонков</h2>
+      <div class="tabs" style="margin-bottom:16px">
+        <button class="tab ${currentTab===1?'active':''}" id="tabShift1">1 смена</button>
+        <button class="tab ${currentTab===2?'active':''}" id="tabShift2">2 смена</button>
+      </div>
+      ${rows}
+      <button class="add-bell" id="addBellBtn">+ Добавить урок</button>
+      <button class="btn btn-primary" id="bellsSave" style="margin-top:14px">Сохранить</button>
+    `);
+
+    $('#tabShift1').onclick = () => { saveCurrentInputs(); currentTab = 1; renderBellsSheet(); };
+    $('#tabShift2').onclick = () => { saveCurrentInputs(); currentTab = 2; renderBellsSheet(); };
+    
+    $('#addBellBtn').onclick = () => {
+      saveCurrentInputs();
+      const len = state.bells[currentTab].length;
+      let lastEnd = '08:45';
+      if(len > 0) lastEnd = state.bells[currentTab][len-1].end;
+      const [h, m] = lastEnd.split(':').map(Number);
+      const newStartMin = h * 60 + m + 10;
+      const newH = Math.floor(newStartMin / 60) % 24;
+      const newM = newStartMin % 60;
+      const newStart = pad(newH) + ':' + pad(newM);
+      const newEnd = pad(Math.floor((newStartMin + 45) / 60) % 24) + ':' + pad((newStartMin + 45) % 60);
+      
+      state.bells[currentTab].push({start: newStart, end: newEnd});
+      renderBellsSheet();
+    };
+
+    sheet.querySelectorAll('.del-bell').forEach(btn => {
+      btn.onclick = () => {
+        saveCurrentInputs();
+        const i = +btn.dataset.i;
+        if(state.bells[currentTab].length > 1) {
+          state.bells[currentTab].splice(i, 1);
+          renderBellsSheet();
+        } else {
+          alert('Должен остаться хотя бы один урок!');
+        }
+      };
+    });
+
+    $('#bellsSave').onclick=()=>{
+      saveCurrentInputs();
+      save();closeSheet();renderList();refreshNow(true);
+    };
+  }
+  
+  function saveCurrentInputs() {
+    sheet.querySelectorAll('input[type=text]').forEach(inp=>{
+      const i=+inp.dataset.i, k=inp.dataset.k;
+      if(inp.value.length === 5) state.bells[currentTab][i][k]=inp.value;
+    });
+  }
+
+  renderBellsSheet();
+}
+
+/* ================= loop ================= */
+function refreshNow(force){
+  const st=getStatus();
+  const key=statusKey(st);
+  if(force||key!==nowKey){nowKey=key;buildNow(st);}
+  else updateNowDyn(st);
+}
+
+function tick(){
+  renderClock();
+  if(todayIdx()!==lastDay){renderDate();renderTabs();renderList();}
+  const st=getStatus();
+  const key=statusKey(st);
+  if(key!==nowKey){nowKey=key;buildNow(st);renderList();}
+  else updateNowDyn(st);
+}
+
+/* ================= init ================= */
+function applyTheme(){
+  document.documentElement.dataset.theme=state.theme||'dark';
+  $('#themeBtn').textContent=state.theme==='light'?'☀':'◐';
+  document.querySelector('meta[name=theme-color]').setAttribute('content',
+    state.theme==='light'?'#eef1f8':'#0b0d13');
+}
+
+$('#themeBtn').onclick=()=>{
+  state.theme=state.theme==='light'?'dark':'light';
+  save();applyTheme();
+};
+$('#shiftBtn').onclick=()=>{
+  state.currentShift = state.currentShift === 1 ? 2 : 1;
+  save(); renderShiftBtn(); renderList(); refreshNow(true);
+};
+$('#bellBtn').onclick=openBells;
+$('#fab').onclick=()=>openForm(null);
+
+applyTheme();
+renderDate();
+renderClock();
+renderShiftBtn();
+renderTabs();
+renderList();
+refreshNow(true);
+setInterval(tick,1000);
+
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+  </html>
